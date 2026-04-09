@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Snow Speed</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --ice: #a8d8ea;
+    --snow: #e8f4f8;
+    --deep: #0a0e1a;
+    --mid: #111827;
+    --surface: #1a2332;
+    --accent: #00cfff;
+    --danger: #ff4757;
+    --gold: #ffd32a;
+    --text-dim: #4a6280;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--deep);
+    color: var(--snow);
+    font-family: 'Space Mono', monospace;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Mountain silhouette background */
+  .mountains {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    height: 45%;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .mountains svg { width: 100%; height: 100%; }
+
+  /* Stars */
+  .stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle var(--d, 3s) ease-in-out infinite;
+    opacity: var(--o, 0.6);
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: var(--o, 0.6); }
+    50% { opacity: 0.1; }
+  }
+
+  /* Snow particles */
+  .snowfall {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .flake {
+    position: absolute;
+    top: -10px;
+    width: var(--s, 4px);
+    height: var(--s, 4px);
+    background: rgba(255,255,255,0.7);
+    border-radius: 50%;
+    animation: fall var(--dur, 8s) linear infinite;
+    left: var(--x, 50%);
+    animation-delay: var(--delay, 0s);
+  }
+  @keyframes fall {
+    to { transform: translateY(110dvh) translateX(var(--drift, 20px)); opacity: 0; }
+  }
+
+  /* App layout */
+  .app {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    padding: 0;
+  }
+
+  /* Header */
+  header {
+    padding: 24px 24px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: 0 0 20px rgba(0,207,255,0.5);
+  }
+  .logo span { color: var(--snow); }
+  .status-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    box-shadow: 0 0 0 3px rgba(74,98,128,0.3);
+    transition: all 0.3s;
+  }
+  .status-dot.active {
+    background: #00ff88;
+    box-shadow: 0 0 0 4px rgba(0,255,136,0.25), 0 0 12px rgba(0,255,136,0.6);
+    animation: pulse-dot 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { box-shadow: 0 0 0 4px rgba(0,255,136,0.25), 0 0 12px rgba(0,255,136,0.6); }
+    50% { box-shadow: 0 0 0 8px rgba(0,255,136,0.1), 0 0 20px rgba(0,255,136,0.8); }
+  }
+
+  /* Main speed display */
+  .main-display {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    gap: 8px;
+  }
+
+  .speed-label {
+    font-size: 11px;
+    letter-spacing: 5px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .speed-value {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(90px, 28vw, 160px);
+    line-height: 0.85;
+    color: var(--snow);
+    text-shadow: 0 0 60px rgba(0,207,255,0.15);
+    transition: color 0.3s, text-shadow 0.3s;
+    letter-spacing: -2px;
+  }
+  .speed-value.fast {
+    color: var(--accent);
+    text-shadow: 0 0 40px rgba(0,207,255,0.6), 0 0 80px rgba(0,207,255,0.3);
+  }
+  .speed-value.very-fast {
+    color: var(--danger);
+    text-shadow: 0 0 40px rgba(255,71,87,0.6), 0 0 80px rgba(255,71,87,0.3);
+  }
+
+  .unit {
+    font-size: 18px;
+    letter-spacing: 4px;
+    color: var(--text-dim);
+  }
+
+  /* Speedometer arc */
+  .arc-container {
+    width: 200px;
+    height: 100px;
+    position: relative;
+    margin: 4px 0;
+  }
+  .arc-container svg { overflow: visible; }
+  .arc-track { stroke: rgba(255,255,255,0.06); fill: none; stroke-width: 6; stroke-linecap: round; }
+  .arc-fill { fill: none; stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 0.4s ease, stroke 0.3s; }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    padding: 0 20px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 16px;
+    padding: 14px 10px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+  }
+  .stat-card.highlight {
+    border-color: rgba(255,211,42,0.3);
+    background: rgba(255,211,42,0.06);
+  }
+  .stat-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 28px;
+    letter-spacing: 1px;
+    color: var(--snow);
+    line-height: 1;
+  }
+  .stat-card.highlight .stat-val { color: var(--gold); }
+  .stat-lbl {
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* Session log */
+  .log-section {
+    padding: 0 20px;
+    margin-bottom: 16px;
+  }
+  .log-title {
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 110px;
+    overflow-y: auto;
+  }
+  .log-list::-webkit-scrollbar { display: none; }
+  .log-item {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.05);
+    border-radius: 10px;
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    animation: slideIn 0.3s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  .log-num {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 2px;
+  }
+  .log-speeds {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+  .log-max {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 20px;
+    color: var(--gold);
+    letter-spacing: 1px;
+  }
+  .log-avg {
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+  .log-dur {
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  /* Controls */
+  .controls {
+    padding: 0 20px 40px;
+    display: flex;
+    gap: 12px;
+  }
+
+  .btn-main {
+    flex: 1;
+    height: 64px;
+    border-radius: 20px;
+    border: none;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-main::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0.1);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .btn-main:active::after { opacity: 1; }
+  .btn-main:active { transform: scale(0.97); }
+
+  .btn-start {
+    background: linear-gradient(135deg, #00cfff, #0066cc);
+    color: white;
+    box-shadow: 0 8px 32px rgba(0,207,255,0.3);
+  }
+  .btn-stop {
+    background: linear-gradient(135deg, #ff4757, #cc1122);
+    color: white;
+    box-shadow: 0 8px 32px rgba(255,71,87,0.3);
+  }
+  .btn-secondary {
+    width: 64px;
+    height: 64px;
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .btn-secondary:active { transform: scale(0.95); opacity: 0.7; }
+
+  /* Run detail panel */
+  .panel-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    z-index: 200;
+    display: flex;
+    align-items: flex-end;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .panel-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+  .panel {
+    width: 100%;
+    background: var(--mid);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    border-radius: 28px 28px 0 0;
+    padding: 0 0 40px;
+    transform: translateY(100%);
+    transition: transform 0.35s cubic-bezier(0.32,0.72,0,1);
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  .panel-overlay.open .panel {
+    transform: translateY(0);
+  }
+  .panel-handle {
+    width: 40px; height: 4px;
+    background: rgba(255,255,255,0.15);
+    border-radius: 2px;
+    margin: 14px auto 0;
+  }
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 24px 0;
+  }
+  .panel-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 26px;
+    letter-spacing: 3px;
+    color: var(--accent);
+  }
+  .panel-close {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.1);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-size: 18px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .panel-close:active { transform: scale(0.9); }
+
+  /* Panel stats mini row */
+  .panel-stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    padding: 16px 24px;
+  }
+  .p-stat {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 10px 6px;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .p-stat-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 22px;
+    letter-spacing: 1px;
+    color: var(--snow);
+    line-height: 1;
+  }
+  .p-stat.gold .p-stat-val { color: var(--gold); }
+  .p-stat.cyan .p-stat-val { color: var(--accent); }
+  .p-stat-lbl {
+    font-size: 8px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-top: 3px;
+  }
+
+  /* Chart area */
+  .chart-wrap {
+    padding: 0 24px 8px;
+  }
+  .chart-label {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .chart-svg-wrap {
+    position: relative;
+    background: var(--surface);
+    border-radius: 16px;
+    border: 1px solid rgba(255,255,255,0.06);
+    overflow: hidden;
+    padding: 12px 0 4px;
+  }
+  #runChartSvg {
+    width: 100%;
+    display: block;
+  }
+
+  /* Phase breakdown */
+  .phase-section {
+    padding: 0 24px;
+    margin-top: 16px;
+  }
+  .phase-title {
+    font-size: 9px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .phase-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .phase-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .phase-name {
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    width: 70px;
+    flex-shrink: 0;
+  }
+  .phase-bar-bg {
+    flex: 1;
+    height: 6px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .phase-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.6s ease;
+  }
+  .phase-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 14px;
+    letter-spacing: 1px;
+    width: 44px;
+    text-align: right;
+    color: var(--snow);
+  }
+
+  .gps-error {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: rgba(255,71,87,0.95);
+    color: white;
+    padding: 12px 20px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-align: center;
+    z-index: 100;
+    display: none;
+    backdrop-filter: blur(10px);
+    transition: background 0.3s;
+  }
+
+  /* Max speed flash */
+  .max-flash {
+    position: fixed;
+    inset: 0;
+    background: rgba(255,211,42,0.08);
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+  .max-flash.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="gps-error" id="gpsError">⚠ GPS non disponibile — abilita la posizione nel browser</div>
+<div class="max-flash" id="maxFlash"></div>
+
+<!-- Stars -->
+<div class="stars" id="stars"></div>
+<!-- Snow -->
+<div class="snowfall" id="snowfall"></div>
+<!-- Mountains -->
+<div class="mountains">
+  <svg viewBox="0 0 400 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="mtn1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1a2a3a"/>
+        <stop offset="100%" stop-color="#0a0e1a"/>
+      </linearGradient>
+      <linearGradient id="mtn2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#111827"/>
+        <stop offset="100%" stop-color="#0a0e1a"/>
+      </linearGradient>
+      <linearGradient id="snow1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="rgba(232,244,248,0.15)"/>
+        <stop offset="40%" stop-color="rgba(232,244,248,0)"/>
+      </linearGradient>
+    </defs>
+    <!-- Back mountains -->
+    <polygon points="0,200 60,60 120,130 180,40 240,100 300,50 360,90 400,60 400,200" fill="url(#mtn1)"/>
+    <!-- Snow caps back -->
+    <polygon points="60,60 80,90 40,90" fill="url(#snow1)"/>
+    <polygon points="180,40 200,75 160,75" fill="url(#snow1)"/>
+    <polygon points="300,50 318,82 282,82" fill="url(#snow1)"/>
+    <!-- Front mountains -->
+    <polygon points="0,200 -20,140 80,80 160,140 220,70 310,130 370,75 430,110 400,200" fill="url(#mtn2)"/>
+    <!-- Snow caps front -->
+    <polygon points="80,80 100,110 60,110" fill="url(#snow1)"/>
+    <polygon points="220,70 240,105 200,105" fill="url(#snow1)"/>
+    <polygon points="370,75 388,108 352,108" fill="url(#snow1)"/>
+    <!-- Ground snow -->
+    <rect x="0" y="185" width="400" height="15" fill="rgba(232,244,248,0.04)"/>
+  </svg>
+</div>
+
+<div class="app">
+  <header>
+    <div class="logo">Snow<span>Speed</span></div>
+    <div class="status-dot" id="statusDot"></div>
+  </header>
+
+  <div class="main-display">
+    <div class="speed-label">velocità attuale</div>
+
+    <!-- Arc speedometer -->
+    <div class="arc-container">
+      <svg width="200" height="100" viewBox="0 0 200 100">
+        <path class="arc-track" d="M 20,95 A 80,80 0 0,1 180,95" id="arcTrack"/>
+        <path class="arc-fill" d="M 20,95 A 80,80 0 0,1 180,95" id="arcFill"
+          stroke="url(#arcGrad)"
+          stroke-dasharray="251.2"
+          stroke-dashoffset="251.2"/>
+        <defs>
+          <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#00cfff"/>
+            <stop offset="70%" stop-color="#0066ff"/>
+            <stop offset="100%" stop-color="#ff4757"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </div>
+
+    <div class="speed-value" id="speedValue">0</div>
+    <div class="unit">km/h</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card highlight">
+      <div class="stat-val" id="maxSpeed">0</div>
+      <div class="stat-lbl">🏆 Max</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="avgSpeed">0</div>
+      <div class="stat-lbl">Media</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-val" id="sessionTime">0:00</div>
+      <div class="stat-lbl">Tempo</div>
+    </div>
+  </div>
+
+  <div class="log-section">
+    <div class="log-title">▲ Discese sessione</div>
+    <div class="log-list" id="logList">
+      <div style="font-size:11px; color:var(--text-dim); text-align:center; padding:10px; letter-spacing:2px;">nessuna discesa registrata</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn-main btn-start" id="startBtn" onclick="startTracking()">▶ START</button>
+    <button class="btn-secondary" id="resetBtn" onclick="resetAll()" title="Reset">↺</button>
+  </div>
+</div>
+
+<!-- Run detail panel -->
+<div class="panel-overlay" id="panelOverlay" onclick="closePanelOnBg(event)">
+  <div class="panel" id="runPanel">
+    <div class="panel-handle"></div>
+    <div class="panel-header">
+      <div class="panel-title" id="panelTitle">RUN 01</div>
+      <button class="panel-close" onclick="closePanel()">✕</button>
+    </div>
+
+    <div class="panel-stats" id="panelStats"></div>
+
+    <div class="chart-wrap">
+      <div class="chart-label">andamento velocità</div>
+      <div class="chart-svg-wrap">
+        <svg id="runChartSvg" height="160" viewBox="0 0 360 160" preserveAspectRatio="none"></svg>
+      </div>
+    </div>
+
+    <div class="phase-section">
+      <div class="phase-title">fasi discesa</div>
+      <div class="phase-bars" id="phaseBars"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// State
+let tracking = false;
+let watchId = null;
+let currentSpeed = 0;
+let maxSpeed = 0;
+let speedSamples = [];
+let sessionStart = null;
+let sessionTimer = null;
+let runs = [];
+let runStart = null;
+let runMaxSpeed = 0;
+let runSpeeds = [];
+let runTimestamps = [];
+
+// DOM
+const speedVal = document.getElementById('speedValue');
+const maxSpeedEl = document.getElementById('maxSpeed');
+const avgSpeedEl = document.getElementById('avgSpeed');
+const sessionTimeEl = document.getElementById('sessionTime');
+const startBtn = document.getElementById('startBtn');
+const statusDot = document.getElementById('statusDot');
+const logList = document.getElementById('logList');
+const arcFill = document.getElementById('arcFill');
+const gpsError = document.getElementById('gpsError');
+const maxFlash = document.getElementById('maxFlash');
+
+const ARC_LENGTH = 251.2;
+const MAX_SPEED_DISPLAY = 100; // km/h full scale
+
+// Generate stars
+const starsEl = document.getElementById('stars');
+for (let i = 0; i < 60; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const size = Math.random() * 2 + 1;
+  s.style.cssText = `
+    width:${size}px; height:${size}px;
+    left:${Math.random()*100}%;
+    top:${Math.random()*50}%;
+    --d:${2+Math.random()*4}s;
+    --o:${0.2+Math.random()*0.7};
+    animation-delay:${Math.random()*4}s;
+  `;
+  starsEl.appendChild(s);
+}
+
+// Generate snowflakes
+const snowEl = document.getElementById('snowfall');
+for (let i = 0; i < 25; i++) {
+  const f = document.createElement('div');
+  f.className = 'flake';
+  const size = Math.random() * 4 + 2;
+  f.style.cssText = `
+    --s:${size}px;
+    --x:${Math.random()*100}%;
+    --dur:${6+Math.random()*10}s;
+    --drift:${(Math.random()-0.5)*60}px;
+    --delay:${-Math.random()*10}s;
+  `;
+  snowEl.appendChild(f);
+}
+
+function updateArc(speed) {
+  const pct = Math.min(speed / MAX_SPEED_DISPLAY, 1);
+  const offset = ARC_LENGTH * (1 - pct);
+  arcFill.style.strokeDashoffset = offset;
+}
+
+function updateSpeedDisplay(kmh) {
+  const rounded = Math.round(kmh);
+  speedVal.textContent = rounded;
+
+  updateArc(kmh);
+
+  // Color coding
+  speedVal.classList.remove('fast', 'very-fast');
+  if (kmh >= 60) speedVal.classList.add('very-fast');
+  else if (kmh >= 30) speedVal.classList.add('fast');
+}
+
+function formatTime(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s.toString().padStart(2,'0')}`;
+}
+
+function onPosition(pos) {
+  if (!tracking) return;
+
+  const speedMs = pos.coords.speed;
+  if (speedMs == null || speedMs < 0) return;
+
+  const kmh = speedMs * 3.6;
+  currentSpeed = kmh;
+
+  updateSpeedDisplay(kmh);
+
+  // Track max
+  if (kmh > maxSpeed) {
+    maxSpeed = kmh;
+    maxSpeedEl.textContent = Math.round(maxSpeed);
+    if (kmh > 5) flashMax();
+
+    if (kmh > runMaxSpeed) runMaxSpeed = kmh;
+  }
+
+  // Avg
+  speedSamples.push(kmh);
+  const avg = speedSamples.reduce((a,b)=>a+b,0) / speedSamples.length;
+  avgSpeedEl.textContent = Math.round(avg);
+
+  // Run tracking
+  if (kmh >= 5) {
+    if (!runStart) {
+      runStart = Date.now();
+      runMaxSpeed = kmh;
+      runSpeeds = [kmh];
+      runTimestamps = [0];
+    } else {
+      runSpeeds.push(kmh);
+      runTimestamps.push((Date.now() - runStart) / 1000);
+    }
+  } else if (runStart && kmh < 3) {
+    // End of run
+    endRun();
+  }
+}
+
+function endRun() {
+  if (!runStart) return;
+  const dur = Math.round((Date.now() - runStart) / 1000);
+  if (dur < 5) { runStart = null; return; } // too short
+
+  const avg = runSpeeds.reduce((a,b)=>a+b,0) / runSpeeds.length;
+  runs.push({ max: runMaxSpeed, avg, dur, speeds: [...runSpeeds], timestamps: [...runTimestamps] });
+  renderLog();
+
+  runStart = null;
+  runMaxSpeed = 0;
+  runSpeeds = [];
+  runTimestamps = [];
+}
+
+function renderLog() {
+  if (runs.length === 0) {
+    logList.innerHTML = '<div style="font-size:11px; color:var(--text-dim); text-align:center; padding:10px; letter-spacing:2px;">nessuna discesa registrata</div>';
+    return;
+  }
+  logList.innerHTML = runs.slice().reverse().map((r, i) => {
+    const n = runs.length - i;
+    const idx = runs.length - 1 - i;
+    return `
+      <div class="log-item" onclick="openPanel(${idx})" style="cursor:pointer;">
+        <span class="log-num">RUN ${n.toString().padStart(2,'0')}</span>
+        <div class="log-speeds">
+          <span class="log-max">${Math.round(r.max)} <span style="font-size:10px;letter-spacing:1px;">MAX</span></span>
+          <span class="log-avg">${Math.round(r.avg)} avg</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="log-dur">${formatTime(r.dur)}</span>
+          <span style="font-size:14px;color:var(--text-dim);">›</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+// ─── Panel & Chart ───────────────────────────────────────────────
+
+function openPanel(runIdx) {
+  const run = runs[runIdx];
+  if (!run) return;
+
+  const n = (runIdx + 1).toString().padStart(2,'0');
+  document.getElementById('panelTitle').textContent = `RUN ${n}`;
+
+  // Stats
+  const maxAcc = computeMaxAcceleration(run.speeds, run.timestamps);
+  const consistency = computeConsistency(run.speeds);
+  document.getElementById('panelStats').innerHTML = `
+    <div class="p-stat gold">
+      <div class="p-stat-val">${Math.round(run.max)}</div>
+      <div class="p-stat-lbl">Max km/h</div>
+    </div>
+    <div class="p-stat cyan">
+      <div class="p-stat-val">${Math.round(run.avg)}</div>
+      <div class="p-stat-lbl">Media</div>
+    </div>
+    <div class="p-stat">
+      <div class="p-stat-val">${formatTime(run.dur)}</div>
+      <div class="p-stat-lbl">Durata</div>
+    </div>
+    <div class="p-stat">
+      <div class="p-stat-val">${maxAcc > 0 ? '+' + maxAcc.toFixed(1) : '—'}</div>
+      <div class="p-stat-lbl">Acc m/s²</div>
+    </div>
+  `;
+
+  drawChart(run);
+  drawPhases(run);
+
+  const overlay = document.getElementById('panelOverlay');
+  overlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closePanel() {
+  document.getElementById('panelOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function closePanelOnBg(e) {
+  if (e.target === document.getElementById('panelOverlay')) closePanel();
+}
+
+function computeMaxAcceleration(speeds, timestamps) {
+  if (speeds.length < 2) return 0;
+  let maxAcc = 0;
+  for (let i = 1; i < speeds.length; i++) {
+    const dt = (timestamps[i] - timestamps[i-1]) || 1;
+    const dv = (speeds[i] - speeds[i-1]) / 3.6; // to m/s
+    const acc = dv / dt;
+    if (acc > maxAcc) maxAcc = acc;
+  }
+  return maxAcc;
+}
+
+function computeConsistency(speeds) {
+  if (speeds.length < 2) return 100;
+  const avg = speeds.reduce((a,b)=>a+b,0) / speeds.length;
+  const variance = speeds.reduce((s,v) => s + Math.pow(v - avg, 2), 0) / speeds.length;
+  const cv = Math.sqrt(variance) / avg;
+  return Math.round(Math.max(0, Math.min(100, (1 - cv) * 100)));
+}
+
+function drawChart(run) {
+  const svg = document.getElementById('runChartSvg');
+  const W = 360, H = 160;
+  const PAD = { top: 16, right: 16, bottom: 28, left: 32 };
+  const cW = W - PAD.left - PAD.right;
+  const cH = H - PAD.top - PAD.bottom;
+
+  const speeds = run.speeds.length > 0 ? run.speeds : [0];
+  const times = run.timestamps.length > 0 ? run.timestamps : [0];
+
+  const minS = 0;
+  const maxS = Math.max(run.max * 1.15, 10);
+  const maxT = Math.max(times[times.length - 1], 1);
+
+  const xScale = (t) => PAD.left + (t / maxT) * cW;
+  const yScale = (s) => PAD.top + cH - ((s - minS) / (maxS - minS)) * cH;
+
+  // Build path points
+  const pts = speeds.map((s, i) => [xScale(times[i] || 0), yScale(s)]);
+
+  // Smooth path using cardinal spline
+  function toPath(points) {
+    if (points.length < 2) return `M${points[0][0]},${points[0][1]}`;
+    let d = `M${points[0][0]},${points[0][1]}`;
+    for (let i = 0; i < points.length - 1; i++) {
+      const x0 = i > 0 ? points[i-1][0] : points[i][0];
+      const y0 = i > 0 ? points[i-1][1] : points[i][1];
+      const x1 = points[i][0], y1 = points[i][1];
+      const x2 = points[i+1][0], y2 = points[i+1][1];
+      const x3 = i < points.length - 2 ? points[i+2][0] : x2;
+      const y3 = i < points.length - 2 ? points[i+2][1] : y2;
+      const cp1x = x1 + (x2 - x0) / 6;
+      const cp1y = y1 + (y2 - y0) / 6;
+      const cp2x = x2 - (x3 - x1) / 6;
+      const cp2y = y2 - (y3 - y1) / 6;
+      d += ` C${cp1x},${cp1y} ${cp2x},${cp2y} ${x2},${y2}`;
+    }
+    return d;
+  }
+
+  const linePath = toPath(pts);
+  const areaPath = linePath + ` L${pts[pts.length-1][0]},${yScale(0)} L${pts[0][0]},${yScale(0)} Z`;
+
+  // Max speed point
+  const maxIdx = speeds.indexOf(run.max);
+  const maxPt = pts[maxIdx] || pts[0];
+
+  // Y-axis labels
+  const yTicks = [0, Math.round(maxS * 0.33), Math.round(maxS * 0.66), Math.round(maxS)];
+  const yTicksSvg = yTicks.map(v => `
+    <line x1="${PAD.left-4}" y1="${yScale(v)}" x2="${W - PAD.right}" y2="${yScale(v)}" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
+    <text x="${PAD.left - 6}" y="${yScale(v) + 4}" fill="#4a6280" font-size="9" text-anchor="end" font-family="Space Mono,monospace">${Math.round(v)}</text>
+  `).join('');
+
+  // X-axis labels (time)
+  const xTicks = [0, Math.round(maxT * 0.5), Math.round(maxT)];
+  const xTicksSvg = xTicks.map(t => `
+    <text x="${xScale(t)}" y="${H - 4}" fill="#4a6280" font-size="9" text-anchor="middle" font-family="Space Mono,monospace">${formatTime(Math.round(t))}</text>
+  `).join('');
+
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#00cfff" stop-opacity="0.35"/>
+        <stop offset="100%" stop-color="#00cfff" stop-opacity="0.01"/>
+      </linearGradient>
+      <linearGradient id="lineGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#0066ff"/>
+        <stop offset="60%" stop-color="#00cfff"/>
+        <stop offset="100%" stop-color="#ff4757"/>
+      </linearGradient>
+      <filter id="glow">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="blur"/>
+        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+
+    ${yTicksSvg}
+    ${xTicksSvg}
+
+    <!-- Area fill -->
+    <path d="${areaPath}" fill="url(#chartGrad)"/>
+
+    <!-- Glow line (wider, blurred) -->
+    <path d="${linePath}" fill="none" stroke="rgba(0,207,255,0.25)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <!-- Main line -->
+    <path d="${linePath}" fill="none" stroke="url(#lineGrad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+
+    <!-- Max marker -->
+    <circle cx="${maxPt[0]}" cy="${maxPt[1]}" r="5" fill="#0a0e1a" stroke="#ffd32a" stroke-width="2"/>
+    <circle cx="${maxPt[0]}" cy="${maxPt[1]}" r="2" fill="#ffd32a"/>
+    <text x="${maxPt[0]}" y="${maxPt[1] - 10}" fill="#ffd32a" font-size="9" text-anchor="middle" font-family="Space Mono,monospace" font-weight="bold">${Math.round(run.max)}</text>
+  `;
+}
+
+function drawPhases(run) {
+  const speeds = run.speeds;
+  if (speeds.length < 3) {
+    document.getElementById('phaseBars').innerHTML = '<div style="font-size:11px;color:var(--text-dim);letter-spacing:2px;">dati insufficienti</div>';
+    return;
+  }
+
+  const third = Math.floor(speeds.length / 3);
+  const seg1 = speeds.slice(0, third);
+  const seg2 = speeds.slice(third, third * 2);
+  const seg3 = speeds.slice(third * 2);
+
+  const avgSeg = s => Math.round(s.reduce((a,b)=>a+b,0) / s.length);
+  const phases = [
+    { name: 'Partenza', val: avgSeg(seg1), color: '#00cfff' },
+    { name: 'Top Speed', val: avgSeg(seg2), color: '#ffd32a' },
+    { name: 'Finale', val: avgSeg(seg3), color: '#ff4757' },
+  ];
+
+  const maxVal = Math.max(...phases.map(p => p.val), 1);
+
+  document.getElementById('phaseBars').innerHTML = phases.map(p => `
+    <div class="phase-row">
+      <div class="phase-name">${p.name}</div>
+      <div class="phase-bar-bg">
+        <div class="phase-bar-fill" style="width:${(p.val/maxVal)*100}%; background:${p.color};"></div>
+      </div>
+      <div class="phase-val" style="color:${p.color}">${p.val}</div>
+    </div>
+  `).join('');
+}
+
+
+function flashMax() {
+  maxFlash.classList.add('show');
+  setTimeout(() => maxFlash.classList.remove('show'), 200);
+}
+
+// Detect if running from local file (no HTTPS = no GPS permission)
+const isLocalFile = location.protocol === 'file:' || location.protocol === 'content:';
+
+function showGpsError(msg, showHelp) {
+  gpsError.style.display = 'block';
+  gpsError.innerHTML = msg + (showHelp ? `
+    <div style="margin-top:8px;font-size:10px;opacity:0.85;letter-spacing:0;">
+      Apri su <strong>Chrome</strong> tramite link HTTPS, oppure premi
+      <span onclick="startSimulation()" style="text-decoration:underline;cursor:pointer;font-weight:bold;">MODALITÀ DEMO</span>
+      per testare con dati simulati.
+    </div>` : '');
+}
+
+function hideGpsError() {
+  gpsError.style.display = 'none';
+}
+
+function startTracking() {
+  // File locale: GPS non funzionerà, mostra subito messaggio utile
+  if (isLocalFile) {
+    showGpsError('⚠ File locale: il GPS non è accessibile da file://', true);
+    return;
+  }
+
+  if (!navigator.geolocation) {
+    showGpsError('⚠ GPS non supportato da questo browser', false);
+    return;
+  }
+
+  // Proviamo il GPS reale
+  beginTracking();
+}
+
+function beginTracking() {
+  tracking = true;
+  statusDot.classList.add('active');
+  startBtn.className = 'btn-main btn-stop';
+  startBtn.textContent = '⏹ STOP';
+  startBtn.onclick = stopTracking;
+
+  sessionStart = Date.now();
+  sessionTimer = setInterval(() => {
+    const elapsed = Math.round((Date.now() - sessionStart) / 1000);
+    sessionTimeEl.textContent = formatTime(elapsed);
+  }, 1000);
+
+  watchId = navigator.geolocation.watchPosition(
+    (pos) => {
+      hideGpsError();
+      onPosition(pos);
+    },
+    (err) => {
+      const msg = err.code === 1
+        ? '⚠ Permesso GPS negato — abilita la posizione nelle impostazioni del browser'
+        : '⚠ Segnale GPS non disponibile — attendi o spostati all\'aperto';
+      showGpsError(msg, err.code === 1);
+      stopTracking();
+    },
+    { enableHighAccuracy: true, maximumAge: 500, timeout: 10000 }
+  );
+}
+
+// ─── Simulazione GPS per test/demo ────────────────────────────────
+let simInterval = null;
+let simPhase = 0;
+let simT = 0;
+
+// Profilo di una discesa simulata realistica (km/h nel tempo)
+function simSpeedProfile(t) {
+  // t in secondi — profilo: partenza lenta, accelerazione, picco, frenata
+  if (t < 3) return t * 4;                          // 0→12 km/h (partenza)
+  if (t < 12) return 12 + (t-3) * 5.5;              // 12→62 km/h (accelerazione)
+  if (t < 22) return 62 + Math.sin((t-12)/10*Math.PI)*15; // picco oscillante ~65-77
+  if (t < 35) return Math.max(0, 65 - (t-22) * 5);  // decelera fino a 0
+  return 0;
+}
+
+function startSimulation() {
+  hideGpsError();
+  simPhase = 0;
+  simT = 0;
+
+  // Mostra banner demo
+  gpsError.style.display = 'block';
+  gpsError.style.background = 'rgba(0,100,180,0.92)';
+  gpsError.innerHTML = '🎮 MODALITÀ DEMO attiva — simulazione discesa in corso';
+
+  tracking = true;
+  statusDot.classList.add('active');
+  startBtn.className = 'btn-main btn-stop';
+  startBtn.textContent = '⏹ STOP';
+  startBtn.onclick = stopSimulation;
+
+  sessionStart = Date.now();
+  sessionTimer = setInterval(() => {
+    const elapsed = Math.round((Date.now() - sessionStart) / 1000);
+    sessionTimeEl.textContent = formatTime(elapsed);
+  }, 1000);
+
+  runSim();
+}
+
+function runSim() {
+  const runDuration = 38; // secondi per discesa
+  const pauseDuration = 6; // pausa tra discese
+
+  simInterval = setInterval(() => {
+    if (!tracking) return;
+
+    let kmh;
+    const cycleLen = runDuration + pauseDuration;
+    const cycleT = simT % cycleLen;
+
+    if (cycleT < runDuration) {
+      kmh = simSpeedProfile(cycleT);
+      // Aggiungi un po' di rumore realistico
+      kmh = Math.max(0, kmh + (Math.random() - 0.5) * 4);
+    } else {
+      kmh = 0; // pausa tra le discese (seggiovia)
+    }
+
+    // Feed come se fosse un evento GPS reale
+    onPosition({ coords: { speed: kmh / 3.6 } });
+    simT += 0.8;
+  }, 800);
+}
+
+function stopSimulation() {
+  clearInterval(simInterval);
+  simInterval = null;
+  gpsError.style.display = 'none';
+  gpsError.style.background = ''; // ripristina colore originale
+  stopTracking();
+}
+
+function stopTracking() {
+  tracking = false;
+  statusDot.classList.remove('active');
+  startBtn.className = 'btn-main btn-start';
+  startBtn.textContent = '▶ START';
+  startBtn.onclick = startTracking;
+
+  if (watchId !== null) {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+  }
+  if (simInterval !== null) {
+    clearInterval(simInterval);
+    simInterval = null;
+    gpsError.style.display = 'none';
+    gpsError.style.background = '';
+  }
+  clearInterval(sessionTimer);
+
+  // Save last run if active
+  if (runStart) endRun();
+
+  // Reset current speed display
+  updateSpeedDisplay(0);
+  currentSpeed = 0;
+}
+
+function resetAll() {
+  stopTracking();
+  maxSpeed = 0;
+  speedSamples = [];
+  runs = [];
+  runStart = null;
+  runMaxSpeed = 0;
+  runSpeeds = [];
+
+  maxSpeedEl.textContent = '0';
+  avgSpeedEl.textContent = '0';
+  sessionTimeEl.textContent = '0:00';
+  updateSpeedDisplay(0);
+  runTimestamps = [];
+  renderLog();
+}
+
+// Init arc
+updateArc(0);
+</script>
+</body>
+</html>
